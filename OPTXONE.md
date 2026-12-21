@@ -38,6 +38,16 @@ Keep upstream-able fixes small and, where possible, also open a PR upstream so t
 
 ## Version notes
 
+### 1.9.33.3 (tag `optx-v1.9.33.3`)
+
+- **`AmazonCredential.CloneSharingRateLimits(int maxThrottledRetryCount)`**: a copy of the credential that shares the
+  access-token cache and the rate-limit buckets (`UsagePlansTimings`, same instance) with its own throttle retry count.
+  With `0` a 429 throws `AmazonQuotaExceededException` at once instead of waiting in place, while the call still counts
+  in (and waits on) the same buckets as every other call of the credential. Proactive pacing is unchanged: a full bucket
+  still sleeps after a successful response.
+- **`ReportLifecycle.DownloadTerminalAsync` is public**, for callers that poll on their own schedule (createReport now,
+  getReport later from another process) and need the same DONE / CANCELLED / FATAL decision on the report they read.
+
 ### 1.9.33.2 (tag `optx-v1.9.33.2`)
 
 - **Reports: decide on `processingStatus` first** (`ReportService`, `ReportLifecycle`). `CreateReportAndDownloadFile[Stream]`
