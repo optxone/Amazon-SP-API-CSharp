@@ -72,5 +72,40 @@ namespace FikaAmazonAPI
         }
 
         internal Dictionary<RateLimitType, RateLimits> UsagePlansTimings { get; set; } = RateLimitsDefinitions.RateLimitsTime();
+
+        /// <summary>
+        /// A copy of this credential that shares its access-token cache and its rate-limit buckets
+        /// (<c>UsagePlansTimings</c>, the same instance), with its own <see cref="MaxThrottledRetryCount"/>.
+        /// Use it for calls that must not wait out a throttle in place (e.g. <c>0</c>: a 429 throws
+        /// <c>AmazonQuotaExceededException</c> at once) while still pacing with, and being paced by, every
+        /// other call made through the original credential. Settings are copied; changing one later on the
+        /// original does not change the copy.
+        /// </summary>
+        public AmazonCredential CloneSharingRateLimits(int maxThrottledRetryCount)
+        {
+            if (maxThrottledRetryCount < 0)
+                throw new ArgumentOutOfRangeException(nameof(maxThrottledRetryCount), "Must be 0 or more.");
+
+            return new AmazonCredential
+            {
+                AccessKey = AccessKey,
+                SecretKey = SecretKey,
+                RoleArn = RoleArn,
+                ClientId = ClientId,
+                ClientSecret = ClientSecret,
+                RefreshToken = RefreshToken,
+                MarketPlace = MarketPlace,
+                IsActiveLimitRate = IsActiveLimitRate,
+                Environment = Environment,
+                MaxThrottledRetryCount = maxThrottledRetryCount,
+                ShippingBusiness = ShippingBusiness,
+                IsDebugMode = IsDebugMode,
+                MarketPlaceID = MarketPlaceID,
+                SellerID = SellerID,
+                Proxy = Proxy,
+                CacheTokenData = CacheTokenData,
+                UsagePlansTimings = UsagePlansTimings,
+            };
+        }
     }
 }

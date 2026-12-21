@@ -164,6 +164,63 @@ namespace Tests
             Assert.That(options.MaxWait, Is.EqualTo(TimeSpan.FromHours(2)));
         }
 
+        // DownloadTerminalAsync is public for callers that poll on their own schedule (one getReport now, the download
+        // later from another process): the same decision must apply to a report they read themselves.
+        private static Report Read(Status status, string? documentId) => new Report
+        {
+            ReportId = "r-9", ReportType = "GET_AMAZON_FULFILLED_SHIPMENTS_DATA_GENERAL",
+            ProcessingStatus = status, ReportDocumentId = documentId!,
+        };
+
+        [Test]
+        public async Task DownloadTerminal_DoneWithADocument_Downloads()
+        {
+            var api = new FakeReportOperations { DocumentText = "a\tb\n" };
+
+            using var file = await ReportLifecycle.DownloadTerminalAsync(api, Read(Status.DONE, "doc-9"), null, false,
+                id => api.DownloadDocumentAsync(id, false, default), default);
+
+            Assert.That(api.Downloads, Is.EqualTo(1));
+            using var reader = new StreamReader(file!.OpenRead(), Encoding.UTF8);
+            Assert.That(await reader.ReadToEndAsync(), Is.EqualTo("a\tb\n"));
+        }
+
+        [Test]
+        public async Task DownloadTerminal_Cancelled_IsNull_WithoutADownload()
+        {
+            var api = new FakeReportOperations();
+
+            var file = await ReportLifecycle.DownloadTerminalAsync(api, Read(Status.CANCELLED, null), null, false,
+                id => api.DownloadDocumentAsync(id, false, default), default);
+
+            Assert.That(file, Is.Null);
+            Assert.That(api.Downloads, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void DownloadTerminal_Fatal_ThrowsTyped_WithTheReportTypeFromTheReport()
+        {
+            var api = new FakeReportOperations { DocumentText = "boom" };
+
+            var ex = Assert.ThrowsAsync<AmazonReportFatalException>(() => ReportLifecycle.DownloadTerminalAsync(api,
+                Read(Status.FATAL, "doc-9"), null, false, id => api.DownloadDocumentAsync(id, false, default), default));
+
+            Assert.That(ex!.ReportId, Is.EqualTo("r-9"));
+            Assert.That(ex.ReportType, Is.EqualTo("GET_AMAZON_FULFILLED_SHIPMENTS_DATA_GENERAL"));
+            Assert.That(ex.ErrorDetail, Is.EqualTo("boom"));
+        }
+
+        [TestCase(Status.INQUEUE)]
+        [TestCase(Status.INPROGRESS)]
+        public void DownloadTerminal_NotTerminal_IsRefused(Status status)
+        {
+            var api = new FakeReportOperations();
+
+            Assert.ThrowsAsync<InvalidOperationException>(() => ReportLifecycle.DownloadTerminalAsync(api,
+                Read(status, null), null, false, id => api.DownloadDocumentAsync(id, false, default), default));
+            Assert.That(api.Downloads, Is.EqualTo(0));
+        }
+
         private sealed class FakeReportOperations : IReportOperations
         {
             private readonly Queue<Status> _statuses;

@@ -168,9 +168,11 @@ namespace FikaAmazonAPI.Services
         /// <summary>
         /// The decision on a terminal report: download (DONE with a document), null (CANCELLED) or
         /// <see cref="AmazonReportFatalException"/> (FATAL; DONE without a document). Shared by every download shape
-        /// (temp file, file path, MemoryStream).
+        /// (temp file, file path, MemoryStream). Public so a caller that polls on its own schedule (create now, check
+        /// later from another process) applies the same decision to the report it read with <c>getReport</c>.
         /// </summary>
-        internal static async Task<T?> DownloadTerminalAsync<T>(IReportOperations api, Report report, string? reportType,
+        /// <exception cref="InvalidOperationException">The report is not terminal (IN_QUEUE / IN_PROGRESS).</exception>
+        public static async Task<T?> DownloadTerminalAsync<T>(IReportOperations api, Report report, string? reportType,
             bool isRestrictedReport, Func<string, Task<T>> download, CancellationToken cancellationToken) where T : class
         {
             var type = string.IsNullOrEmpty(reportType) ? report.ReportType : reportType!;
